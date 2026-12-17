@@ -421,11 +421,21 @@ async function procesarCotizacion(datos: DatosProcesamiento): Promise<ResultadoC
     items: datos.validatedItems.length,
   });
 
-  try {
-    waitUntil(alertaLead);
-  } catch (error) {
-    console.error('[Cotización] No se pudo registrar la alerta en segundo plano', error);
-    void alertaLead;
+  if (process.env.VERCEL) {
+    // Entorno Vercel: la plataforma mantiene viva la función hasta que la
+    // promesa del waitUntil resuelve.
+    try {
+      waitUntil(alertaLead);
+    } catch (error) {
+      console.error('[Cotización] No se pudo registrar la alerta en segundo plano', error);
+      void alertaLead;
+    }
+  } else {
+    // Entorno VPS (Node.js estándar): no existe waitUntil, así que la promesa
+    // se ejecuta en segundo plano sin bloquear la respuesta HTTP.
+    void alertaLead.catch((err) =>
+      console.error('Error en tarea background:', err),
+    );
   }
 
   console.log(

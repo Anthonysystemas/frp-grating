@@ -306,11 +306,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error('[Admin enviar] Error no controlado en segundo plano', error);
   });
 
-  try {
-    waitUntil(tarea);
-  } catch (error) {
-    console.error('[Admin enviar] No se pudo registrar la tarea en waitUntil', error);
-    void tarea;
+  if (process.env.VERCEL) {
+    // Entorno Vercel: la plataforma mantiene viva la función hasta que la
+    // promesa del waitUntil resuelve.
+    try {
+      waitUntil(tarea);
+    } catch (error) {
+      console.error('[Admin enviar] No se pudo registrar la tarea en waitUntil', error);
+      void tarea;
+    }
+  } else {
+    // Entorno VPS (Node.js estándar): no existe waitUntil, así que la promesa
+    // se ejecuta en segundo plano sin bloquear la respuesta HTTP.
+    void tarea.catch((err) =>
+      console.error('Error en tarea background:', err),
+    );
   }
 
   return res.status(200).json({
